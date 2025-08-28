@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exif-js/2.3.0/exif.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+</head>
+<style>
+    .suggestion-item {
+        border: 1px solid gray;
+        border-radius: 5px;
+        margin: 5px;
+        padding: 5px;
+    }
+</style>
+
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand d-flex align-items-center" href="/">
+                <img src="/favicon-32x32.png" alt="MyUploader" width="32" height="32" class="me-2">
+                Project Uploader
+            </a>
+            <h2 id="navbarProjectName" class="text-light"></h2>
+        </div>
+    </nav>
+
+    <div class="container py-4">
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <h2 id="cardProjectName" class="mb-3"></h2>
+                        <p id="cardProjectDesc" class="card-text">Project description goes here...</p>
+                    </div>
+                    <div>
+                        <button id="openEditModal" class="btn btn-sm btn-primary me-2">
+                            Edit
+                        </button>
+                        <button id="openDeleteModal" class="btn btn-sm btn-danger">
+                            Delete
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload Form -->
+        <form id="uploadForm" method="post" enctype="multipart/form-data"
+            class="mb-4 p-3 border rounded shadow-sm bg-light">
+            <div class="mb-3">
+                <label for="fileInput" class="form-label fw-bold">Choose Files</label>
+                <input id="fileInput" type="file" name="files" class="form-control" multiple required>
+                <div class="form-text">You can select multiple files.</div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2">
+                <button class="btn btn-primary" type="submit">
+                    <i class="bi bi-cloud-arrow-up"></i> Upload
+                </button>
+                <div id="uploadStatus" class="ms-2 text-muted small"></div>
+            </div>
+        </form>
+
+
+        <!-- Uploaded Files -->
+        <div id="filesList" class="row"></div>
+    </div>
+    <!-- Comment section -->
+
+    <div class="container py-4">
+        <div class="card mt-3">
+            <div class="card-header">Leave a Comment</div>
+            <div class="card-body">
+                <form id="commentForm">
+                    <div class="mb-3 position-relative">
+                        <label for="comment" class="form-label">Comment</label>
+                        <textarea class="form-control" id="comment" rows="3" required></textarea>
+                        <div id="suggestions" class="border bg-white"
+                            style="display:none; position:absolute; top:100%; left:0; z-index:1000;"></div>
+                        <div id="tagPreview" style="position:absolute; top:-110px; left:0; display:none;"></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Post Comment</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Comment list -->
+        <div class="card mt-3">
+            <div class="card-header">Comments</div>
+            <div class="card-body" id="commentList"></div>
+        </div>
+    </div>
+    <!-- Image Details Modal -->
+    <div class="modal fade" id="imageDetailsModal" tabindex="-1" aria-labelledby="imageDetailsLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="imageDetailsLabel">Image Details</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="takenTime"></p>
+                    <!-- <img id="modalImage" src="" class="img-fluid mb-2"> -->
+                    <div id="map" style="height:300px; width:100%; margin-bottom:10px;"></div>
+                    <p id="locationAddress"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Project Modal -->
+    <div class="modal fade" id="editProjectModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Edit Project</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="editProjectForm">
+                        <input type="hidden" id="editProjectOldName">
+                        <div class="mb-3">
+                            <label class="form-label">Project Name</label>
+                            <input type="text" class="form-control" id="editProjectName" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Description</label>
+                            <textarea class="form-control" id="editProjectDesc" rows="3"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Save Changes</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Project Modal -->
+    <div class="modal fade" id="deleteProjectModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Delete Project</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="deleteProjectText">Are you sure you want to delete this project?</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="confirmDeleteProject">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const projectFiles = []
+            let projectName = decodeURIComponent(location.pathname.split('/').pop());
+            let projectDesc = '';
+
+
+            fetch('/project/currentProject')
+                .then(res => res.json())
+                .then(project => {
+                    if (project.name) {
+                        projectName = project.name;
+                        projectDesc = project.desc;
+                    }
+
+                    // Set navbar and card separately
+                    document.getElementById('navbarProjectName').textContent = projectName;
+                    document.getElementById('cardProjectName').textContent = projectName;
+                    document.getElementById('cardProjectDesc').textContent = projectDesc;
+
+                    // Also prefill edit modal
+                    document.getElementById('editProjectOldName').value = projectName;
+                    document.getElementById('editProjectName').value = projectName;
+                    document.getElementById('editProjectDesc').value = projectDesc;
+                })
+                .catch(err => console.error('Error fetching project:', err));
+
+
+
+
+
+            const uploadForm = document.getElementById('uploadForm');
+            const fileInput = document.getElementById('fileInput');
+            const uploadBtn = uploadForm.querySelector('button[type="submit"]');
+            const statusEl = document.getElementById('uploadStatus');
+
+            // --- Disable button until files selected
+            uploadBtn.disabled = true;
+            fileInput.addEventListener('change', () => {
+                uploadBtn.disabled = fileInput.files.length === 0;
+            });
+
+            // --- Simple progress modal (Bootstrap if present; vanilla fallback otherwise)
+            const progressHost = document.createElement('div');
+            progressHost.innerHTML = `
+    <div class="modal fade" id="uploadProgressModal" tabindex="-1" aria-hidden="true">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header bg-secondary text-white">
+            <h5 class="modal-title">Uploading Files</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="uploadProgressContainer"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fallback overlay if Bootstrap JS isn't loaded -->
+    <div id="uploadOverlayFallback" style="
+      display:none; position:fixed; inset:0; background:rgba(0,0,0,.5);
+      z-index:1050; align-items:center; justify-content:center;">
+      <div style="background:#fff; border-radius:.5rem; padding:1rem; width:min(700px, 95vw); max-height:80vh; overflow:auto;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:.5rem;">
+          <h5 style="margin:0;">Uploading Files</h5>
+          <button id="fallbackClose" type="button" class="btn btn-sm btn-outline-secondary">Close</button>
+        </div>
+        <div id="uploadProgressContainerFallback"></div>
+      </div>
+    </div>
+  `;
+            document.body.appendChild(progressHost);
+
+            const hasBootstrap = !!(window.bootstrap && window.bootstrap.Modal);
+            const progressModalEl = document.getElementById('uploadProgressModal');
+            const progressContainer = document.getElementById('uploadProgressContainer');
+            const overlayFallback = document.getElementById('uploadOverlayFallback');
+            const progressContainerFallback = document.getElementById('uploadProgressContainerFallback');
+            const fallbackClose = document.getElementById('fallbackClose');
+            if (fallbackClose) fallbackClose.addEventListener('click', () => overlayFallback.style.display = 'none');
+
+            window.showProgressUI = function(){
+                if (hasBootstrap) {
+                    const m = new bootstrap.Modal(progressModalEl);
+                    m.show();
+                    return { hide: () => m.hide(), container: progressContainer };
+                } else {
+                    overlayFallback.style.display = 'flex';
+                    progressContainerFallback.innerHTML = '';
+                    return { hide: () => overlayFallback.style.display = 'none', container: progressContainerFallback };
+                }
+            }
+
+            window.addProgressRow = function(container, fileName, idx){
+                const safeId = `upbar_${idx}_${Math.random().toString(36).slice(2)}`;
+                const row = document.createElement('div');
+                row.className = 'mb-3';
+                row.innerHTML = `
+      <label class="form-label fw-bold">${fileName}</label>
+      <div class="progress">
+        <div id="${safeId}" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width:0%">0%</div>
+      </div>
+    `;
+                container.appendChild(row);
+                return safeId;
+            }
+
+            window.setBarProgress = function(id, pct, ok = true) {
+                const bar = document.getElementById(id);
+                if (!bar) return;
+                bar.style.width = pct + '%';
+                bar.textContent = pct + '%';
+                if (pct === 100) {
+                    bar.classList.remove('progress-bar-animated');
+                    bar.classList.toggle('bg-success', ok);
+                    bar.classList.toggle('bg-danger', !ok);
+                }
+            }
+
+            // --- Upload (sequential with per-file progress)
+            window.uploadSequential = async function(files) {
+                const ui = showProgressUI();
+                ui.container.innerHTML = '';
+
+                let successCount = 0;
+
+                for (let i = 0; i < files.length; i++) {
+                    const f = files[i];
+                    const barId = addProgressRow(ui.container, f.name, i);
+
+                    try {
+                        await uploadSingleFile(f, (pct) => setBarProgress(barId, pct, true));
+                        setBarProgress(barId, 100, true);
+                        successCount++;
+                    } catch (e) {
+                        setBarProgress(barId, 100, false);
+                    }
+                }
+
+                // Small pause so the user sees the final 100% state
+                await new Promise(r => setTimeout(r, 400));
+                ui.hide();
+
+                return { successCount, total: files.length };
+            }
+
+            window.uploadSingleFile = function(file, onProgress){
+                return new Promise((resolve, reject) => {
+                    const xhr = new XMLHttpRequest();
+                    const formData = new FormData();
+                    formData.append('files', file);
+
+                    xhr.open('POST', `/projects/${encodeURIComponent(projectName)}/upload`);
+                    // Same-origin session cookies will be sent automatically
+
+                    xhr.upload.onprogress = (e) => {
+                        if (e.lengthComputable && typeof onProgress === 'function') {
+                            onProgress(Math.round((e.loaded / e.total) * 100));
+                        }
+                    };
+
+                    xhr.onload = () => {
+                        if (xhr.status === 200) {
+                            try {
+                                const resp = JSON.parse(xhr.responseText || '{}');
+                                if (resp.ok) return resolve();
+                            } catch (_) { }
+                        }
+                        reject(new Error('Upload failed'));
+                    };
+
+                    xhr.onerror = () => reject(new Error('Network error'));
+                    xhr.send(formData);
+                });
+            }
+
+            // --- Hook up form
+            uploadForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const files = fileInput.files;
+                if (!files.length) return;
+
+                uploadBtn.disabled = true;
+                statusEl.textContent = 'Uploading...';
+
+                try {
+                    const { successCount, total } = await uploadSequential(files);
+                    statusEl.textContent = `Uploaded ${successCount}/${total} file(s).`;
+                    fileInput.value = '';
+                    loadFiles(projectName);
+                } catch (err) {
+                    statusEl.textContent = 'Upload failed.';
+                } finally {
+                    uploadBtn.disabled = (fileInput.files.length === 0);
+                }
+            });
+
+            // --- Files UI
+            let currentPage = 1;
+            const filesPerPage = 12;
+
+            window.loadFiles = async function(projectName, page = 1){
+                const res = await fetch(`/projectsfiles/${encodeURIComponent(projectName)}`, {
+                    credentials: 'include'
+                });
+                const data = await res.json();
+
+                const filesList = document.getElementById('filesList');
+                filesList.innerHTML = '';
+
+                if (!data.files || data.files.length === 0) {
+                    filesList.innerHTML = "<p class='text-muted'>No files uploaded.</p>";
+                    return;
+                }
+
+                currentPage = page;
+
+                // Calculate pagination
+                const totalFiles = data.files.length;
+                const totalPages = Math.ceil(totalFiles / filesPerPage);
+                const start = (page - 1) * filesPerPage;
+                const end = start + filesPerPage;
+                const pageFiles = data.files.slice(start, end);
+
+                // Render files
+                pageFiles.forEach(file => {
+                    projectFiles.push(file.name)
+                    const col = document.createElement('div');
+                    col.className = 'col-md-2 mb-3';
+
+                    const fileUrl = `/projectsfiles/${encodeURIComponent(projectName)}/static/${encodeURIComponent(file.name)}`;
+                    let fileIcon = '/images/default.png';
+                    const ext = file.name.split('.').pop().toLowerCase();
+                    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'].includes(ext)) fileIcon = fileUrl;
+                    else if (ext === 'pdf') fileIcon = '/images/pdf.png';
+                    else if (['txt', 'md', 'log'].includes(ext)) fileIcon = '/images/txt.png';
+
+                    col.innerHTML = `
+          <div class="card h-100">
+            <a href="${fileUrl}" target="_blank" style="text-decoration:none; color:inherit;">
+              <img src="${fileIcon}" class="card-img-top mb-1" alt="${file.name}" style="width:100%; height:150px; object-fit:cover;">
+            </a>
+            <div class="card-body text-center">
+              <p class="card-text mb-1 text-truncate" style="max-width: 300px; cursor:pointer;" onclick="showImageDetails('${fileUrl}', '${file.name}')">${file.name}</p>
+              <small class="text-muted mb-1">Uploaded by: ${file.uploader || '—'}</small><br>
+              <small class="text-muted mb-1">${file.uploadedAt ? new Date(file.uploadedAt).toLocaleString() : ''}</small>
+              <div class="mt-2">
+                <button class="btn btn-sm btn-outline-primary me-1" onclick="renameFile('${projectName}', '${file.name}')">Rename</button>
+                <button class="btn btn-sm btn-outline-danger" onclick="deleteFile('${projectName}', '${file.name}')">Delete</button>
+              </div>
+            </div>
+          </div>`;
+                    filesList.appendChild(col);
+                });
+
+                // Pagination controls
+                let paginationContainer = document.getElementById('filesPagination');
+                if (!paginationContainer) {
+                    paginationContainer = document.createElement('div');
+                    paginationContainer.id = 'filesPagination';
+                    paginationContainer.className = 'mt-3 text-end';
+                    filesList.parentNode.appendChild(paginationContainer);
+                }
+
+                paginationContainer.innerHTML = '';
+                for (let i = 1; i <= totalPages; i++) {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn btn-sm btn-outline-secondary me-1';
+                    if (i === page) btn.classList.add('active');
+                    btn.textContent = i;
+                    btn.onclick = () => loadFiles(projectName, i);
+                    paginationContainer.appendChild(btn);
+                }
+            }
+            loadFiles(projectName);
+
+            // Rename a file
+            window.renameFile = function(projectName, oldFileName){
+                const newFileName = prompt("Enter new file name:", oldFileName);
+                if (!newFileName || newFileName === oldFileName) return;
+
+                fetch(`/projectsfiles/${encodeURIComponent(projectName)}/rename`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ oldFileName, newFileName })
+                })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            // alert('File renamed successfully');
+                            loadFiles(projectName); // reload files
+                        } else {
+                            alert('Error renaming file: ' + data.error);
+                        }
+                    });
+            }
+
+            // Delete a file
+            window.deleteFile = function(projectName, fileName){
+                if (!confirm(`Are you sure you want to delete "${fileName}"?`)) return;
+
+                fetch(`/projectsfiles/${encodeURIComponent(projectName)}/delete`, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fileName })
+                })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            // alert('File deleted successfully');
+                            loadFiles(projectName); // reload files
+                        } else {
+                            alert('Error deleting file: ' + data.error);
+                        }
+                    });
+            }
+
+            let detailsMap = null; // global variable to store current map
+
+            window.showImageDetails = function(fileUrl, fileName){
+                const modalTitle = document.getElementById('imageDetailsLabel');
+                const mapContainer = document.getElementById('map');
+                const locationAddress = document.getElementById('locationAddress');
+                const takenTime = document.getElementById('takenTime');
+
+                modalTitle.textContent = fileName;
+                locationAddress.textContent = '';
+                takenTime.textContent = '';
+                mapContainer.innerHTML = ''; // clear previous map container
+
+                // Destroy previous map if exists
+                if (detailsMap) {
+                    detailsMap.remove();
+                    detailsMap = null;
+                }
+
+                let modalEl = document.getElementById('imageDetailsModal');
+                let modal = new bootstrap.Modal(modalEl);
+                modal.show();
+
+                // Wait a tiny bit for modal to render so Leaflet can size correctly
+                setTimeout(() => {
+                    detailsMap = L.map('map').setView([0, 0], 1);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '&copy; OpenStreetMap contributors'
+                    }).addTo(detailsMap);
+
+                    // Load image and read EXIF
+                    let img = new Image();
+                    img.crossOrigin = "Anonymous";
+                    img.src = fileUrl;
+
+                    img.onload = function () {
+                        EXIF.getData(img, function () {
+                            let lat = EXIF.getTag(this, "GPSLatitude");
+                            let lon = EXIF.getTag(this, "GPSLongitude");
+                            let latRef = EXIF.getTag(this, "GPSLatitudeRef") || 'N';
+                            let lonRef = EXIF.getTag(this, "GPSLongitudeRef") || 'E';
+                            let dateTime = EXIF.getTag(this, "DateTimeOriginal") || '';
+
+                            if (lat && lon) {
+                                let latitude = (lat[0] + lat[1] / 60 + lat[2] / 3600) * (latRef === "S" ? -1 : 1);
+                                let longitude = (lon[0] + lon[1] / 60 + lon[2] / 3600) * (lonRef === "W" ? -1 : 1);
+                                detailsMap.setView([latitude, longitude], 13);
+                                L.marker([latitude, longitude]).addTo(detailsMap);
+
+                                // Reverse geocode with full address formatting
+                                fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`)
+                                    .then(res => res.json())
+                                    .then(data => {
+                                        const addr = data.address || {};
+                                        const houseNumber = addr.house_number || '';
+                                        const road = addr.road || '';
+                                        const city = addr.city || addr.town || addr.village || '';
+                                        const state = addr.state || '';
+                                        const postcode = addr.postcode || '';
+                                        const country = addr.country || '';
+
+                                        const fullAddress = [`${houseNumber} ${road}`, city, state, postcode, country]
+                                            .filter(Boolean)
+                                            .join(', ');
+
+                                        locationAddress.textContent = fullAddress || 'Unknown location';
+                                    });
+                            } else {
+                                locationAddress.textContent = 'Location not available';
+                            }
+
+                            takenTime.textContent = dateTime ? `Taken: ${dateTime}` : 'Date/time not available';
+                        });
+                    };
+                }, 300); // 300ms ensures modal is visible
+            }
+
+
+            // Open Edit Modal
+            document.getElementById('openEditModal').addEventListener('click', () => {
+                const editModal = new bootstrap.Modal(document.getElementById('editProjectModal'));
+                editModal.show();
+            });
+
+            // Edit Project
+            document.getElementById('editProjectForm').addEventListener('submit', e => {
+                e.preventDefault();
+
+                const oldName = document.getElementById('editProjectOldName').value;
+                const newName = document.getElementById('editProjectName').value.trim();
+                const newDesc = document.getElementById('editProjectDesc').value.trim();
+
+                fetch('/project/edit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        oldName: oldName,
+                        newName: newName,
+                        newDesc: newDesc   // must match backend property
+                    })
+                })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            // Close modal
+                            bootstrap.Modal.getInstance(document.getElementById('editProjectModal')).hide();
+                            // Optionally reload page or update DOM
+                            location.reload();
+                        } else {
+                            alert('Error editing project: ' + data.error);
+                        }
+                    })
+                    .catch(err => console.error('Error editing project:', err));
+            });
+
+
+
+            // Open Delete Modal
+            document.getElementById('openDeleteModal').addEventListener('click', () => {
+                const deleteModal = new bootstrap.Modal(document.getElementById('deleteProjectModal'));
+                deleteModal.show();
+            });
+
+            // Delete Project
+            document.getElementById('confirmDeleteProject').addEventListener('click', () => {
+                const projectName = decodeURIComponent(location.pathname.split('/').pop());
+
+                if (!confirm(`Are you sure you want to delete project "${projectName}"?`)) return;
+
+                fetch('/project/delete', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ projectName }) // must match backend property
+                })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            // Close modal
+                            bootstrap.Modal.getInstance(document.getElementById('deleteProjectModal')).hide();
+                            // Redirect after deletion
+                            window.location.href = '/projects';
+                        } else {
+                            alert('Error deleting project: ' + data.error);
+                        }
+                    })
+                    .catch(err => console.error('Error deleting project:', err));
+            });
+
+
+
+
+            const socket = io();
+
+            const commentForm = document.getElementById("commentForm");
+            const commentInput = document.getElementById("comment");
+            const commentList = document.getElementById("commentList");
+
+            let typingUser = false; // flag if user is typing @username
+            let currentQuery = "";
+
+            // Handle new comment submission
+            commentForm.addEventListener("submit", e => {
+                e.preventDefault();
+
+                const text = commentInput.value.trim();
+                if (!text) return;
+
+                socket.emit("newComment", { comment: text });
+                commentInput.value = "";
+            });
+
+            commentInput.addEventListener("keydown", e => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    const text = commentInput.value.trim();
+                    if (!text) return;
+
+                    socket.emit("newComment", { comment: text });
+                    commentInput.value = "";
+                }
+            });
+            let taggingMode = false;
+            let currentTagText = '';
+            let fileSuggestions = [];
+
+            commentInput.addEventListener('keyup', e => {
+                const val = commentInput.value;
+                const caretPos = commentInput.selectionStart;
+
+                // Check if # was typed or if we are already tagging
+                const hashIndex = val.lastIndexOf('#', caretPos - 1);
+                if (hashIndex !== -1) {
+                    taggingMode = true;
+                    currentTagText = val.slice(hashIndex + 1, caretPos);
+                    updateFileSuggestions(currentTagText);
+                } else {
+                    taggingMode = false;
+                    currentTagText = '';
+                    hideSuggestions();
+                    hidePreview();
+                }
+            });
+
+
+            window.updateFileSuggestions = function(query) {
+                fileSuggestions = projectFiles.filter(f => f.toLowerCase().includes(query.toLowerCase()));
+                showSuggestions(fileSuggestions);
+            }
+            // const suggestionBox = document.getElementById('suggestions');
+
+            window.showSuggestions = function(list) {
+                const suggestionBox = document.getElementById('suggestions');
+                suggestionBox.innerHTML = '';
+
+                list.forEach(file => {
+                    const item = document.createElement('div');
+                    item.textContent = file;
+                    item.classList.add('suggestion-item');
+                    item.addEventListener('click', () => selectFile(file));
+                    suggestionBox.appendChild(item);
+                });
+
+                suggestionBox.style.display = list.length ? 'block' : 'none';
+
+                // Show image preview if only 1 file
+                if (list.length === 1) showPreview(list[0]);
+                else hidePreview();
+            }
+
+
+            window.showPreview = function(file){
+                const preview = document.getElementById('tagPreview');
+                preview.innerHTML = `<img src="/projectsfiles/${projectName}/static/${file}" style="max-width:100px; max-height:100px;">`;
+                preview.style.display = 'block';
+            }
+
+            window.hidePreview = function(){
+                const preview = document.getElementById('tagPreview');
+                preview.style.display = 'none';
+            }
+
+            window.hideSuggestions = function(){
+                document.getElementById('suggestions').style.display = 'none';
+            }
+
+            window.selectFile = function(file){
+                const val = commentInput.value;
+                const caretPos = commentInput.selectionStart;
+                const hashIndex = val.lastIndexOf('#', caretPos - 1);
+                commentInput.value = val.slice(0, hashIndex + 1) + file + ' ' + val.slice(caretPos);
+                commentInput.focus();
+                hideSuggestions();
+                hidePreview();
+            }
+
+            // Render comments
+            window.renderComments = function(comments){
+                commentList.innerHTML = "";
+
+                if (!comments || comments.length === 0) {
+                    commentList.innerHTML = "<p class='text-muted'>No comments yet.</p>";
+                    return;
+                }
+
+                comments.forEach(c => {
+                    const div = document.createElement("div");
+                    div.classList.add("mb-2", "p-2", "border", "rounded");
+
+                    // Make sure c.text is a string
+                    const commentText = c.text ? String(c.text) : "";
+
+                    // Replace #filename with clickable links
+                    const linkedText = commentText.replace(/#(\S+)/g, (match, file) => {
+                        return `<a href="/projectsfiles/${projectName}/static/${file}" target="_blank">${file}</a>`;
+                    });
+
+                    div.innerHTML = `
+            <strong>${c.user || "Anonymous"}</strong>
+            <small class="text-muted">(${new Date(c.date).toLocaleString()})</small>
+            <p class="mb-0">${linkedText}</p>
+        `;
+
+                    commentList.appendChild(div);
+                });
+            }
+
+            // Receive updated comments from server
+            socket.on("updateComments", comments => {
+                renderComments(comments);
+            });
+
+            socket.on("connect", () => {
+                socket.emit("requestComments");
+            });
+        });
+
+    </script>
+
+</body>
+
+</html>

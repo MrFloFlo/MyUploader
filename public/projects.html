@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<style>
+    #projectList a {
+        border: 1px solid darkgray;
+        border-radius: 2px;
+        padding-left: 3px;
+        padding-top: 1px;
+        padding-bottom: 1px;
+        margin-bottom: 5px;
+
+    }
+
+    @media (max-width: 767px) {
+        .btn.btn-success.ms-3 {
+            margin-top: 15px !important;
+        }
+    }
+</style>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Projects</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body>
+    <!-- Navbar with search -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand d-flex align-items-center" href="/">
+                <img src="/favicon-32x32.png" alt="MyUploader" width="32" height="32" class="me-2">
+                Project Uploader
+            </a>
+            <form class="d-flex ms-auto" role="search" id="searchForm">
+                <input class="form-control me-2" type="search" id="searchInput" placeholder="Search Projects">
+                <button class="btn btn-outline-light" type="submit">Search</button>
+            </form>
+            <button class="btn btn-success ms-3" data-bs-toggle="modal" data-bs-target="#newProjectModal">New
+                Project</button>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="card shadow-sm border-0 rounded-3" style="background-color: #f8f9fa;">
+            <div class="card-body">
+                <h2 class="card-title mb-4 text-secondary">All Projects</h2>
+                <div class="table-responsive">
+                    <table id="projectList" class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th class="text-secondary">Project Name</th>
+                                <th class="text-secondary">Description</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- New Project Modal -->
+    <div class="modal fade" id="newProjectModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form class="modal-content" id="newProjectForm">
+                <div class="modal-header">
+                    <h5 class="modal-title">Create New Project</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Project Name</label>
+                        <input type="text" name="project_name" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea name="description" class="form-control" rows="3" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Search handler
+        document.getElementById("searchForm").addEventListener("submit", e => {
+            e.preventDefault();
+            const query = document.getElementById("searchInput").value.toLowerCase();
+            document.querySelectorAll("#projectList .list-group-item").forEach(item => {
+                item.style.display = item.textContent.toLowerCase().includes(query) ? "" : "none";
+            });
+        });
+
+        // Handle new project form
+        document.getElementById("newProjectForm").addEventListener("submit", async e => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const res = await fetch("/projects/create", { method: "POST", body: formData });
+            if (res.ok) {
+                location.reload();
+            } else {
+                alert("Failed to create project");
+            }
+        });
+
+        function loadProjects() {
+            fetch("/projectslist", {
+                method: "GET",
+                credentials: "include" // ensures cookies/session are sent
+            })
+                .then(res => {
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    return res.json();
+                })
+                .then(data => {
+                    const list = document.getElementById("projectList");
+                    list.innerHTML = ""; // clear previous content
+
+                    data.forEach(p => {
+                        const item = document.createElement("a");
+                        item.href = `/projects/${encodeURIComponent(p.name)}`; // link to project page
+                        item.className = "list-group-item list-group-item-action";
+
+                        // show project name and description
+                        item.textContent = `${p.name} ${p.description}`;
+
+                        list.appendChild(item);
+                    });
+                })
+                .catch(err => console.log("Failed to load projects:", err));
+        }
+        document.addEventListener('DOMContentLoaded', loadProjects);
+    </script>
+</body>
+
+</html>
