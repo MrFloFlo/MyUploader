@@ -1,7 +1,7 @@
 # 📤 MyUploader
 
 **Live and ready to use** – a powerful file uploader built with modern Node.js technologies.  
-It allows users to upload files seamlessly and integrates with various APIs for enhanced functionality.
+Designed for companies to **share files, organize projects, and collaborate efficiently**.
 
 ---
 
@@ -11,7 +11,10 @@ It allows users to upload files seamlessly and integrates with various APIs for 
 - 🔗 Integration with external APIs using **fetch**  
 - 🗄️ File management backed by **MySQL2**  
 - 📝 Supports XML data handling for advanced integrations  
-- 🔧 Built with **Node.js** and **Express** for a robust backend  
+- 🏢 **Company-focused features:**
+  - Share files with team members  
+  - Tag files per project for easy organization  
+  - Leave comments on each file to facilitate collaboration  
 
 ---
 
@@ -19,7 +22,7 @@ It allows users to upload files seamlessly and integrates with various APIs for 
 - **Node.js** – backend runtime  
 - **Express.js** – server framework  
 - **express-socket** & **Socket.IO** – real-time communication  
-- **MySQL2** – database for storing file and user information  
+- **MySQL2** – database for storing files, tags, and comments  
 - **XML** – for structured API data handling  
 
 ---
